@@ -33,6 +33,17 @@ namespace StorageConnector.Services.GCP
 				"or track https://github.com/prmeyn/StorageConnector/issues for support.");
 		}
 
+		/// <inheritdoc/>
+		public Task DeleteFileAsync(
+			CountryIsoCode countryOfResidenceIsoCode,
+			CloudFileName fileReferenceWithPath,
+			CancellationToken cancellationToken = default)
+		{
+			throw new NotSupportedException(
+				"Deleting files is not implemented for Google Cloud Storage. Configure AWS or Azure, " +
+				"or track https://github.com/prmeyn/StorageConnector/issues for support.");
+		}
+
 		public async Task<UploadInfo> GenerateDirectUploadInfo(
 			CountryIsoCode countryOfResidenceIsoCode,
 			CloudFileName fileReferenceWithPath,

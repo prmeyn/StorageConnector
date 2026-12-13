@@ -76,6 +76,7 @@ public class StorageProviderContractTests
 	[Theory]
 	[InlineData(nameof(IStorageProvider.GenerateDirectUploadInfo))]
 	[InlineData(nameof(IStorageProvider.GenerateDirectDownloadInfo))]
+	[InlineData(nameof(IStorageProvider.DeleteFileAsync))]
 	public void AsyncMethods_AcceptAnOptionalCancellationToken(string methodName)
 	{
 		foreach (var type in Implementations.Append(typeof(IStorageProvider)))

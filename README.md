@@ -303,6 +303,23 @@ appends an extension derived from the content type, so the two can differ.
 > **Provider support:** download URLs are currently implemented for **AWS only**. Azure and GCP throw
 > `NotSupportedException`. Uploads work on all three.
 
+### Deleting
+
+Delete a stored file once you no longer need it (for example to honour an erasure request). Pass the
+same country you uploaded it for: it selects the account the file lives in.
+
+```csharp
+await _storageConnectorService.DeleteFileAsync(
+    countryOfResidenceIsoCode: CountryIsoCode.DK,
+    fileReferenceWithPath: storedFileName,   // the UploadInfo.FileName you saved earlier
+    cancellationToken: cancellationToken);
+```
+
+Deleting is idempotent: a file that is already gone counts as deleted, so a retry is safe.
+
+> **Provider support:** delete is implemented for **AWS and Azure** (Azure also removes the blob's
+> snapshots). GCP throws `NotSupportedException`.
+
 ### URL lifetimes
 
 `expiryInMinutes` defaults to 60 and controls how long a generated URL stays valid. Keep it as short
