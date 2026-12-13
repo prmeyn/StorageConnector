@@ -38,6 +38,22 @@ namespace StorageConnector.Common
 			int expiryInMinutes = DefaultExpiryInMinutes,
 			CancellationToken cancellationToken = default);
 
+		/// <summary>
+		/// Deletes a stored file from the account the country maps to (the same account
+		/// <see cref="GenerateDirectUploadInfo"/> used for it, so pass the same country).
+		///
+		/// Idempotent: a file that is already gone counts as deleted, so erasure can be retried safely.
+		/// Throws when the provider can't delete (no usable account, a refused request, or a provider
+		/// without delete support, which throws <see cref="NotSupportedException"/>).
+		/// </summary>
+		/// <param name="countryOfResidenceIsoCode">The country the file was uploaded for; selects the account.</param>
+		/// <param name="fileReferenceWithPath">The stored key, as returned in <c>UploadInfo.FileName</c>.</param>
+		/// <param name="cancellationToken">Cancels the request.</param>
+		Task DeleteFileAsync(
+			CountryIsoCode countryOfResidenceIsoCode,
+			CloudFileName fileReferenceWithPath,
+			CancellationToken cancellationToken = default);
+
 		// Face recognition moved to IFaceRecognitionProvider. It had no business on a storage interface,
 		// and bundling it here is what let a read-shaped call quietly store biometric data (finding H5).
 	}

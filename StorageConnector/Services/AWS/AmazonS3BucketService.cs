@@ -402,5 +402,29 @@ namespace StorageConnector.Services.AWS
 				DirectDownloadUrl = clients.AmazonS3Client.GetPreSignedURL(request)
 			});
 		}
+
+		/// <inheritdoc/>
+		public async Task DeleteFileAsync(
+			CountryIsoCode countryOfResidenceIsoCode,
+			CloudFileName fileReferenceWithPath,
+			CancellationToken cancellationToken = default)
+		{
+			cancellationToken.ThrowIfCancellationRequested();
+
+			if (!HasAccounts)
+			{
+				_logger.LogError("No AmazonS3 account");
+				throw new InvalidOperationException("No AmazonS3 account found");
+			}
+
+			var (bucketName, clients) = SelectBucket(countryOfResidenceIsoCode);
+			// S3 answers 204 whether or not the key exists, so a file that is already gone needs no
+			// special case: the call is idempotent as the interface promises.
+			await clients.AmazonS3Client.DeleteObjectAsync(new DeleteObjectRequest
+			{
+				BucketName = bucketName,
+				Key = fileReferenceWithPath.Value
+			}, cancellationToken);
+		}
 	}
 }

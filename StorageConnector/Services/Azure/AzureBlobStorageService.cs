@@ -303,5 +303,22 @@ namespace StorageConnector.Services.Azure
 				"Direct download URLs are not implemented for Azure Blob Storage. Configure AWS, " +
 				"or track https://github.com/prmeyn/StorageConnector/issues for support.");
 		}
+
+		/// <inheritdoc/>
+		public async Task DeleteFileAsync(
+			CountryIsoCode countryOfResidenceIsoCode,
+			CloudFileName fileReferenceWithPath,
+			CancellationToken cancellationToken = default)
+		{
+			cancellationToken.ThrowIfCancellationRequested();
+
+			var (azureAccount, blobServiceClient) = RequireAccount(countryOfResidenceIsoCode);
+			// DeleteIfExists: a blob that is already gone is not an error (idempotent, as promised).
+			// Snapshots go with it, or the content would survive the "deletion".
+			await blobServiceClient
+				.GetBlobContainerClient(azureAccount.ContainerName)
+				.GetBlobClient(fileReferenceWithPath.Value)
+				.DeleteIfExistsAsync(DeleteSnapshotsOption.IncludeSnapshots, cancellationToken: cancellationToken);
+		}
 	}
 }

@@ -77,6 +77,7 @@ provider — never return an empty result, which previously made Azure report "n
 |---|:--:|:--:|:--:|
 | Upload URL | ✅ | ✅ | ✅ |
 | Download URL | ✅ | — | — |
+| Delete file | ✅ | ✅ | — |
 | Count / register / erase faces | ✅ | ✅ | — |
 | Match faces | ✅ | — | — |
 

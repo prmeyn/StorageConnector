@@ -164,5 +164,12 @@ namespace StorageConnector
 			int expiryInMinutes = IStorageProvider.DefaultExpiryInMinutes,
 			CancellationToken cancellationToken = default)
 			=> ActiveProvider.GenerateDirectDownloadInfo(countryOfResidenceIsoCode, fileReferenceWithPath, expiryInMinutes, cancellationToken);
+
+		/// <inheritdoc cref="IStorageProvider.DeleteFileAsync"/>
+		public Task DeleteFileAsync(
+			CountryIsoCode countryOfResidenceIsoCode,
+			CloudFileName fileReferenceWithPath,
+			CancellationToken cancellationToken = default)
+			=> ActiveProvider.DeleteFileAsync(countryOfResidenceIsoCode, fileReferenceWithPath, cancellationToken);
 	}
 }
