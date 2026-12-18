@@ -8,7 +8,7 @@ using StorageConnector.Services.GCP;
 
 namespace StorageConnector
 {
-	public sealed class StorageConnectorService : IStorageProvider, IFaceRecognitionProvider
+	public sealed class StorageConnectorService : IStorageProvider, IFaceRecognitionProvider, ILivenessProvider
 	{
 		private readonly AzureBlobStorageService _azureBlobStorageService;
 		private readonly AmazonS3BucketService _amazonS3BucketService;
@@ -157,6 +157,43 @@ namespace StorageConnector
 			string subjectId,
 			CancellationToken cancellationToken = default)
 			=> ActiveFaceProvider.DeleteRegisteredFacesAsync(faceCollectionName, regionCountryIsoCode, subjectId, cancellationToken);
+
+		// ---------------------------------------------------- Liveness detection
+
+		public bool SupportsLiveness => _amazonS3BucketService.SupportsLiveness;
+
+		/// <summary>
+		/// The configured provider, when it supports liveness detection.
+		/// </summary>
+		private ILivenessProvider ActiveLivenessProvider
+		{
+			get
+			{
+				if (ActiveProvider is ILivenessProvider { SupportsLiveness: true } livenessProvider)
+				{
+					return livenessProvider;
+				}
+
+				_logger.LogError("Liveness detection was requested but the configured provider does not support it");
+				throw new NotSupportedException(
+					"The configured storage provider does not support liveness detection. Only AWS supports it; " +
+					"Azure and Google Cloud Storage do not.");
+			}
+		}
+
+		/// <inheritdoc cref="ILivenessProvider.CreateLivenessSessionAsync"/>
+		public Task<LivenessSession> CreateLivenessSessionAsync(
+			CountryIsoCode regionCountryIsoCode,
+			CancellationToken cancellationToken = default)
+			=> ActiveLivenessProvider.CreateLivenessSessionAsync(regionCountryIsoCode, cancellationToken);
+
+		/// <inheritdoc cref="ILivenessProvider.GetLivenessResultAsync"/>
+		public Task<LivenessResult> GetLivenessResultAsync(
+			CountryIsoCode regionCountryIsoCode,
+			string sessionId,
+			CloudFileName referenceImageFileName,
+			CancellationToken cancellationToken = default)
+			=> ActiveLivenessProvider.GetLivenessResultAsync(regionCountryIsoCode, sessionId, referenceImageFileName, cancellationToken);
 
 		public Task<DownloadInfo> GenerateDirectDownloadInfo(
 			CountryIsoCode countryOfResidenceIsoCode,
