@@ -6,10 +6,11 @@ using EarthCountriesInfo;
 using Microsoft.Extensions.Logging;
 using StorageConnector.Common;
 using StorageConnector.Common.DTOs;
+using GetFederationTokenRequest = Amazon.SecurityToken.Model.GetFederationTokenRequest;
 
 namespace StorageConnector.Services.AWS
 {
-	public sealed class AmazonS3BucketService : IStorageProvider, IFaceRecognitionProvider
+	public sealed class AmazonS3BucketService : IStorageProvider, IFaceRecognitionProvider, ILivenessProvider
 	{
 		private readonly AmazonS3BucketsInitializer _amazonS3BucketsInitializer;
 		private readonly ILogger<AmazonS3BucketService> _logger;
@@ -324,7 +325,7 @@ namespace StorageConnector.Services.AWS
 		}
 
 		/// <summary>
-		/// Resolves the clients for a face operation, failing clearly when AWS is not configured.
+		/// Resolves the clients for a face or liveness operation, failing clearly when AWS is not configured.
 		/// </summary>
 		private (string BucketName, AwsClients Clients) SelectBucketForFaces(CountryIsoCode regionCountryIsoCode)
 		{
@@ -372,6 +373,141 @@ namespace StorageConnector.Services.AWS
 			{
 				// Already present, which is the common case.
 			}
+		}
+
+		// ---------------------------------------------------- Liveness detection
+
+		/// <summary>The shortest lifetime STS allows for a federation token.</summary>
+		private const int LivenessCredentialsDurationSeconds = 900;
+
+		/// <summary>Names the federated user in STS and CloudTrail (2-32 characters).</summary>
+		private const string LivenessFederatedUserName = "storageconnector-liveness";
+
+		/// <summary>
+		/// The credentials handed to the client can do this and nothing else. Rekognition has no
+		/// resource-level permissions for liveness sessions, hence the wildcard resource.
+		/// </summary>
+		private const string LivenessClientPolicy =
+			"""{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"rekognition:StartFaceLivenessSession","Resource":"*"}]}""";
+
+		public bool SupportsLiveness => HasAccounts;
+
+		/// <inheritdoc/>
+		public async Task<LivenessSession> CreateLivenessSessionAsync(
+			CountryIsoCode regionCountryIsoCode,
+			CancellationToken cancellationToken = default)
+		{
+			cancellationToken.ThrowIfCancellationRequested();
+
+			var (_, clients) = SelectBucketForFaces(regionCountryIsoCode);
+
+			// Credentials first: the session starts expiring the moment it is created.
+			var token = await clients.AmazonSecurityTokenServiceClient.GetFederationTokenAsync(
+				new GetFederationTokenRequest
+				{
+					Name = LivenessFederatedUserName,
+					DurationSeconds = LivenessCredentialsDurationSeconds,
+					Policy = LivenessClientPolicy
+				},
+				cancellationToken).ConfigureAwait(false);
+
+			var session = await clients.AmazonRekognitionClient.CreateFaceLivenessSessionAsync(
+				new CreateFaceLivenessSessionRequest(), cancellationToken).ConfigureAwait(false);
+
+			var expiration = token.Credentials.Expiration
+				?? throw new InvalidOperationException("STS returned liveness credentials without an expiration.");
+
+			return new LivenessSession
+			{
+				SessionId = session.SessionId,
+				Region = clients.AmazonRekognitionClient.Config.RegionEndpoint.SystemName,
+				Credentials = new LivenessClientCredentials
+				{
+					AccessKeyId = token.Credentials.AccessKeyId,
+					SecretAccessKey = token.Credentials.SecretAccessKey,
+					SessionToken = token.Credentials.SessionToken,
+					Expiration = new DateTimeOffset(expiration.ToUniversalTime())
+				}
+			};
+		}
+
+		/// <inheritdoc/>
+		public async Task<LivenessResult> GetLivenessResultAsync(
+			CountryIsoCode regionCountryIsoCode,
+			string sessionId,
+			CloudFileName referenceImageFileName,
+			CancellationToken cancellationToken = default)
+		{
+			ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+			var referenceImageKey = referenceImageFileName.Value;
+
+			var (bucketName, clients) = SelectBucketForFaces(regionCountryIsoCode);
+
+			var results = await clients.AmazonRekognitionClient.GetFaceLivenessSessionResultsAsync(
+				new GetFaceLivenessSessionResultsRequest { SessionId = sessionId }, cancellationToken).ConfigureAwait(false);
+
+			var status = ToLivenessStatus(results.Status);
+			if (status != LivenessStatus.Succeeded)
+			{
+				return new LivenessResult { Status = status, Confidence = 0 };
+			}
+
+			var imageBytes = results.ReferenceImage?.Bytes;
+			if (imageBytes is null || imageBytes.Length == 0)
+			{
+				throw new InvalidOperationException($"Rekognition returned no reference image for liveness session '{sessionId}'.");
+			}
+
+			// Written here rather than through Rekognition's OutputConfig, which needs a bucket in the
+			// Rekognition region. AwsRegionRekognition exists because the two regions can differ.
+			imageBytes.Position = 0;
+			await clients.AmazonS3Client.PutObjectAsync(
+				new PutObjectRequest
+				{
+					BucketName = bucketName,
+					Key = referenceImageKey,
+					InputStream = imageBytes,
+					ContentType = "image/jpeg"
+				},
+				cancellationToken).ConfigureAwait(false);
+
+			return new LivenessResult
+			{
+				Status = status,
+				Confidence = results.Confidence ?? 0,
+				ReferenceImage = referenceImageFileName
+			};
+		}
+
+		private static LivenessStatus ToLivenessStatus(LivenessSessionStatus status)
+		{
+			if (status == LivenessSessionStatus.CREATED)
+			{
+				return LivenessStatus.Created;
+			}
+
+			if (status == LivenessSessionStatus.IN_PROGRESS)
+			{
+				return LivenessStatus.InProgress;
+			}
+
+			if (status == LivenessSessionStatus.SUCCEEDED)
+			{
+				return LivenessStatus.Succeeded;
+			}
+
+			if (status == LivenessSessionStatus.FAILED)
+			{
+				return LivenessStatus.Failed;
+			}
+
+			if (status == LivenessSessionStatus.EXPIRED)
+			{
+				return LivenessStatus.Expired;
+			}
+
+			// A status added by AWS later must never be mistaken for a pass.
+			throw new InvalidOperationException($"Rekognition returned an unknown liveness status '{status?.Value}'.");
 		}
 
 		public Task<DownloadInfo> GenerateDirectDownloadInfo(

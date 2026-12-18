@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ```bash
 dotnet build -c Release                      # solution
-dotnet test  -c Release                      # all tests (134)
+dotnet test  -c Release                      # all tests (153)
 dotnet test  -c Release --filter "FullyQualifiedName~CloudFileNameTests"                    # one class
 dotnet test  -c Release --filter "FullyQualifiedName~GcpV4SignerTests.SignatureIsLowercaseHex"  # one test
 dotnet pack StorageConnector/StorageConnector.csproj -c Release --output ./artifacts        # .nupkg + .snupkg
@@ -48,12 +48,13 @@ Two rules this split exists to enforce:
 2. **`HasAccounts` reports usable clients, not configuration rows.** An account whose credentials
    could not be resolved must never be advertised as available.
 
-### Two interfaces, deliberately separate
+### Three interfaces, deliberately separate
 
 | Interface | Implemented by |
 |---|---|
 | `IStorageProvider` — pre-signed upload/download URLs | all three providers |
 | `IFaceRecognitionProvider` — face counting, matching, registration, erasure | AWS, Azure (**not GCP**) |
+| `ILivenessProvider` — is a live person in front of the camera | AWS only |
 
 They are apart because storing a biometric template is a fundamentally different act from generating
 an upload URL. Bundling them once meant a read-shaped call silently wrote GDPR Article 9
@@ -68,6 +69,15 @@ special-category data. Preserve these properties when changing that interface:
   while reporting success.
 - `GCPStorageService` does not implement the interface at all, rather than carrying throwing stubs.
 
+`ILivenessProvider` has its own rules:
+
+- The credentials from `CreateLivenessSessionAsync` are handed to an end user's device. Their STS policy
+  allows `rekognition:StartFaceLivenessSession` and nothing else; `LivenessTests` pins the document.
+- `GetLivenessResultAsync` **writes** the reference image to the country's bucket when the session
+  succeeded, and never registers a template. It uploads the bytes itself because Rekognition's
+  `OutputConfig` needs a bucket in the Rekognition region, which may differ from the bucket's.
+- `LivenessStatus.Succeeded` is not a pass. The caller applies its own confidence threshold.
+
 ### Provider capability matrix
 
 Not everything works everywhere. Unsupported operations throw `NotSupportedException` naming the
@@ -80,6 +90,7 @@ provider — never return an empty result, which previously made Azure report "n
 | Delete file | ✅ | ✅ | — |
 | Count / register / erase faces | ✅ | ✅ | — |
 | Match faces | ✅ | — | — |
+| Liveness detection | ✅ | — | — |
 
 ### Types with non-obvious contracts
 

@@ -98,6 +98,17 @@ public class StorageProviderContractTests
 		}
 	}
 
+	[Theory]
+	[InlineData(nameof(ILivenessProvider.CreateLivenessSessionAsync))]
+	[InlineData(nameof(ILivenessProvider.GetLivenessResultAsync))]
+	public void LivenessMethods_AcceptAnOptionalCancellationToken(string methodName)
+	{
+		foreach (var type in new[] { typeof(ILivenessProvider), typeof(StorageConnectorService), typeof(AmazonS3BucketService) })
+		{
+			AssertTrailingOptionalCancellationToken(type, methodName);
+		}
+	}
+
 	private static void AssertTrailingOptionalCancellationToken(Type type, string methodName)
 	{
 		var method = type.GetMethod(methodName)!;

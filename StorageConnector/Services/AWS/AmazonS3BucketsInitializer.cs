@@ -2,6 +2,7 @@ using Amazon;
 using Amazon.Rekognition;
 using Amazon.Runtime;
 using Amazon.S3;
+using Amazon.SecurityToken;
 using Microsoft.Extensions.Configuration;
 using StorageConnector.Common;
 
@@ -99,7 +100,8 @@ namespace StorageConnector.Services.AWS
 				AccountNamesMappedToAmazonS3Client.Add(account.BucketName, new AwsClients
 				{
 					AmazonS3Client = new AmazonS3Client(credentials, RegionEndpoint.GetBySystemName(account.AwsRegion)),
-					AmazonRekognitionClient = new AmazonRekognitionClient(credentials, RegionEndpoint.GetBySystemName(rekognitionRegionName))
+					AmazonRekognitionClient = new AmazonRekognitionClient(credentials, RegionEndpoint.GetBySystemName(rekognitionRegionName)),
+					AmazonSecurityTokenServiceClient = new AmazonSecurityTokenServiceClient(credentials, RegionEndpoint.GetBySystemName(rekognitionRegionName))
 				});
 			}
 		}

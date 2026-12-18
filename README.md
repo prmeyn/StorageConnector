@@ -44,6 +44,8 @@ buffering, and no request timeouts on large files. 🎉
   on the user's ISO country code
 - 🤖 **Face Recognition** - Built for selfie and identity-check flows: count faces in an uploaded
   image, match against people you registered earlier, and erase someone's biometric data on request
+- 🎥 **Liveness Detection** - Check that a live person is in front of the camera, not a photo of one
+  (AWS only)
 - 💉 **Dependency Injection** - First-class support for ASP.NET Core DI
 - 🎯 **Type Safety** - Strongly-typed configuration and DTOs, with `CancellationToken` throughout
 - 📦 **Easy Configuration** - Simple JSON-based configuration
@@ -390,6 +392,53 @@ Azure requires a `VisionAccount` section (see configuration above). Check
 Detection thresholds are configurable under `StorageConnectors:AWS:FaceQuality`
 (`MinSharpness`, `MinBrightness`, `MinConfidence`, `MatchThreshold`).
 
+### Liveness Detection
+
+Face recognition accepts any image with a face in it, including a photo of a photo. Liveness detection
+checks that a live person was in front of the camera. The client streams a few seconds of video
+straight to AWS Rekognition Face Liveness, and your server reads the verdict.
+
+```csharp
+// 1. Server: create a session, and return it to the client straight away.
+LivenessSession session = await _storageConnectorService.CreateLivenessSessionAsync(
+    regionCountryIsoCode: CountryIsoCode.DK,
+    cancellationToken);
+
+// 2. Client: run the check with AWS Amplify's FaceLivenessDetector, using session.SessionId,
+//    session.Region and session.Credentials. No Cognito pool is needed.
+
+// 3. Server: read the verdict. Never trust a result reported by the client.
+LivenessResult result = await _storageConnectorService.GetLivenessResultAsync(
+    regionCountryIsoCode: CountryIsoCode.DK,   // must match the country used to create the session
+    sessionId: session.SessionId,
+    referenceImageFileName: new CloudFileName("faces/user123.jpg"),
+    cancellationToken);
+
+bool isLive = result.Status == LivenessStatus.Succeeded && result.Confidence >= yourThreshold;
+```
+
+- `Succeeded` only means the check ran to completion. Always compare `Confidence` (0-100) with your own
+  threshold.
+- `session.Credentials` last 15 minutes and can only stream to a liveness session. Send them over
+  HTTPS and don't store them.
+- The session itself expires within minutes, so create it when the user is ready. Create a new one for
+  each attempt.
+
+> **⚠️ Personal data.** When a session succeeded, `GetLivenessResultAsync` stores its reference image (a
+> JPEG) in the country's bucket, even if the confidence is low. Delete it with `DeleteFileAsync` when
+> you reject the result. It never stores a face template: call `RegisterFaceAsync` for that.
+
+**Setup.** The AWS access key must belong to an IAM user (not a role or the root user) with these
+permissions, plus `s3:PutObject` on the bucket:
+
+- `rekognition:CreateFaceLivenessSession`
+- `rekognition:GetFaceLivenessSessionResults`
+- `rekognition:StartFaceLivenessSession` (passed on to the client's credentials)
+- `sts:GetFederationToken`
+
+Face Liveness is not offered in every Rekognition region. Point `AwsRegionRekognition` at one that has
+it. Azure and GCP throw `NotSupportedException`; check `SupportsLiveness` first.
+
 ---
 
 ## 🏗️ Architecture
@@ -397,17 +446,18 @@ Detection thresholds are configurable under `StorageConnectors:AWS:FaceQuality`
 Inject **`StorageConnectorService`** and you can ignore everything below it — it picks the configured
 provider and forwards the call.
 
-It implements two interfaces, deliberately kept apart:
+It implements three interfaces, deliberately kept apart:
 
 | Interface | Purpose |
 |---|---|
 | `IStorageProvider` | Pre-signed upload and download URLs |
 | `IFaceRecognitionProvider` | Face counting, matching, registration and erasure |
+| `ILivenessProvider` | Liveness sessions and their results |
 
 They are separate because storing a biometric template is a very different act from generating an
 upload URL, and bundling them once meant a read-shaped call was quietly writing special-category
 personal data. `GCPStorageService` implements only the first — it has no face support at all, rather
-than stubs that throw.
+than stubs that throw. Only the AWS provider implements `ILivenessProvider`.
 
 Behind the facade, one provider is active per deployment:
 
