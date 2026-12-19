@@ -13,7 +13,7 @@ namespace StorageConnector.Common
 	///
 	/// The operations below are therefore separated by what they do to stored data:
 	/// <list type="bullet">
-	/// <item><see cref="CountFacesAsync"/> and <see cref="FindMatchingFacesAsync"/> only read.</item>
+	/// <item><see cref="CountFacesAsync"/>, <see cref="CheckFaceAsync"/> and <see cref="FindMatchingFacesAsync"/> only read.</item>
 	/// <item><see cref="RegisterFaceAsync"/> is the only method that stores anything.</item>
 	/// <item><see cref="DeleteRegisteredFacesAsync"/> exists so an erasure request can be honoured.</item>
 	/// </list>
@@ -30,6 +30,18 @@ namespace StorageConnector.Common
 		/// Counts the good-quality faces in a stored image. Read-only: stores nothing.
 		/// </summary>
 		Task<int> CountFacesAsync(
+			CountryIsoCode regionCountryIsoCode,
+			CloudFileName fileNameWithExtension,
+			CancellationToken cancellationToken = default);
+
+		/// <summary>
+		/// Like <see cref="CountFacesAsync"/>, but also says what is wrong when there is not exactly one
+		/// good-quality face. Read-only: stores nothing.
+		///
+		/// Azure does not measure quality, so it never reports <see cref="FaceProblem.TooDark"/> or
+		/// <see cref="FaceProblem.Blurry"/>.
+		/// </summary>
+		Task<FaceCheck> CheckFaceAsync(
 			CountryIsoCode regionCountryIsoCode,
 			CloudFileName fileNameWithExtension,
 			CancellationToken cancellationToken = default);

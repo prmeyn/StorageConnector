@@ -169,6 +169,25 @@ namespace StorageConnector.Services.Azure
 			return await DetectFaceCount(faceClients.Face, imageContent, cancellationToken).ConfigureAwait(false);
 		}
 
+		public async Task<FaceCheck> CheckFaceAsync(
+			CountryIsoCode regionCountryIsoCode,
+			CloudFileName fileNameWithExtension,
+			CancellationToken cancellationToken = default)
+		{
+			var faceCount = await CountFacesAsync(regionCountryIsoCode, fileNameWithExtension, cancellationToken).ConfigureAwait(false);
+
+			return new FaceCheck
+			{
+				FaceCount = faceCount,
+				Problem = faceCount switch
+				{
+					0 => FaceProblem.NoFace,
+					1 => FaceProblem.None,
+					_ => FaceProblem.SeveralFaces
+				}
+			};
+		}
+
 		private static async Task<int> DetectFaceCount(FaceClient faceClient, BinaryData imageContent, CancellationToken cancellationToken)
 		{
 			var result = await faceClient.DetectAsync(

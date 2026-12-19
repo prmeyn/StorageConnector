@@ -87,6 +87,7 @@ public class StorageProviderContractTests
 
 	[Theory]
 	[InlineData(nameof(IFaceRecognitionProvider.CountFacesAsync))]
+	[InlineData(nameof(IFaceRecognitionProvider.CheckFaceAsync))]
 	[InlineData(nameof(IFaceRecognitionProvider.FindMatchingFacesAsync))]
 	[InlineData(nameof(IFaceRecognitionProvider.RegisterFaceAsync))]
 	[InlineData(nameof(IFaceRecognitionProvider.DeleteRegisteredFacesAsync))]
@@ -142,6 +143,7 @@ public class StorageProviderContractTests
 		var readOnly = new[]
 		{
 			nameof(IFaceRecognitionProvider.CountFacesAsync),
+			nameof(IFaceRecognitionProvider.CheckFaceAsync),
 			nameof(IFaceRecognitionProvider.FindMatchingFacesAsync),
 		};
 
@@ -171,6 +173,7 @@ public class StorageProviderContractTests
 	/// </summary>
 	[Theory]
 	[InlineData(nameof(IFaceRecognitionProvider.CountFacesAsync))]
+	[InlineData(nameof(IFaceRecognitionProvider.CheckFaceAsync))]
 	[InlineData(nameof(IFaceRecognitionProvider.FindMatchingFacesAsync))]
 	[InlineData(nameof(IFaceRecognitionProvider.RegisterFaceAsync))]
 	public void FaceMethods_ReturnNonNullableResults(string methodName)

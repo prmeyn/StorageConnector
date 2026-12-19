@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ```bash
 dotnet build -c Release                      # solution
-dotnet test  -c Release                      # all tests (153)
+dotnet test  -c Release                      # all tests (165)
 dotnet test  -c Release --filter "FullyQualifiedName~CloudFileNameTests"                    # one class
 dotnet test  -c Release --filter "FullyQualifiedName~GcpV4SignerTests.SignatureIsLowercaseHex"  # one test
 dotnet pack StorageConnector/StorageConnector.csproj -c Release --output ./artifacts        # .nupkg + .snupkg
@@ -60,8 +60,8 @@ They are apart because storing a biometric template is a fundamentally different
 an upload URL. Bundling them once meant a read-shaped call silently wrote GDPR Article 9
 special-category data. Preserve these properties when changing that interface:
 
-- `CountFacesAsync` and `FindMatchingFacesAsync` **only read**. `CountFacesAsync` deliberately takes no
-  collection name so it cannot touch stored data.
+- `CountFacesAsync`, `CheckFaceAsync` and `FindMatchingFacesAsync` **only read**. The first two
+  deliberately take no collection name so they cannot touch stored data.
 - `RegisterFaceAsync` is the **only** method that stores a template.
 - `DeleteRegisteredFacesAsync` exists so erasure requests can be honoured, and **takes the country** —
   templates live in the recognition service of the account that country maps to, so registration and
