@@ -52,10 +52,10 @@ buffering, and no request timeouts on large files. 🎉
 
 ### 🚧 What it doesn't do
 
-StorageConnector is a pre-signed URL generator, not a general-purpose storage abstraction. There's
-**no** API for listing, deleting, copying or moving objects, reading or writing metadata, or streaming
-file content through your server. Need those? Reach for your cloud provider's own SDK — it works
-happily alongside this library on the same account. 👍
+StorageConnector is built around pre-signed URLs. It isn't a general-purpose storage abstraction:
+apart from [deleting a file](#deleting), there's **no** API for listing, copying or moving objects,
+reading or writing metadata, or streaming file content through your server. Need those? Reach for your
+cloud provider's own SDK — it works happily alongside this library on the same account. 👍
 
 ## 📦 Installation
 
@@ -437,7 +437,7 @@ bool isLive = result.Status == LivenessStatus.Succeeded && result.Confidence >= 
 > you reject the result. It never stores a face template: call `RegisterFaceAsync` for that.
 
 **Setup.** The AWS access key must belong to an IAM user (not a role or the root user) with these
-permissions, plus `s3:PutObject` on the bucket:
+permissions, plus `s3:PutObject` on the bucket (and `s3:DeleteObject`, to delete rejected images):
 
 - `rekognition:CreateFaceLivenessSession`
 - `rekognition:GetFaceLivenessSessionResults`
@@ -458,7 +458,7 @@ It implements three interfaces, deliberately kept apart:
 
 | Interface | Purpose |
 |---|---|
-| `IStorageProvider` | Pre-signed upload and download URLs |
+| `IStorageProvider` | Pre-signed upload and download URLs, and deleting a file |
 | `IFaceRecognitionProvider` | Face counting, matching, registration and erasure |
 | `ILivenessProvider` | Liveness sessions and their results |
 

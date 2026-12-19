@@ -52,7 +52,7 @@ Two rules this split exists to enforce:
 
 | Interface | Implemented by |
 |---|---|
-| `IStorageProvider` — pre-signed upload/download URLs | all three providers |
+| `IStorageProvider` — pre-signed upload/download URLs, deleting a file | all three providers |
 | `IFaceRecognitionProvider` — face counting, matching, registration, erasure | AWS, Azure (**not GCP**) |
 | `ILivenessProvider` — is a live person in front of the camera | AWS only |
 
@@ -88,7 +88,7 @@ provider — never return an empty result, which previously made Azure report "n
 | Upload URL | ✅ | ✅ | ✅ |
 | Download URL | ✅ | — | — |
 | Delete file | ✅ | ✅ | — |
-| Count / register / erase faces | ✅ | ✅ | — |
+| Count / check / register / erase faces | ✅ | ✅ | — |
 | Match faces | ✅ | — | — |
 | Liveness detection | ✅ | — | — |
 
@@ -130,7 +130,8 @@ and the V4 signer's signing step is injectable.
   deliberately does not prescribe a namespace style.
 - **`net10.0` only.** Multi-targeting `net8.0` fails because `EarthCountriesInfo` targets net10 only,
   and .NET 8 support ends November 2026, so it isn't worth pursuing.
-- Currently a **2.0.0 breaking release**; source-breaking changes are acceptable and should be batched.
+- The released version is the latest `v*.*.*` git tag; `<Version>` in the csproj is not used for releases.
+  Source-breaking changes should be batched.
 - Long-lived cloud keys are the only supported auth. Managed Identity / IAM roles / Workload Identity
   Federation are a documented gap, not an oversight.
 
