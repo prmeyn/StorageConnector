@@ -345,6 +345,13 @@ int faces = await _storageConnectorService.CountFacesAsync(
     fileNameWithExtension: new CloudFileName("faces/user123.jpg"),
     cancellationToken);
 
+// READ - the same count, plus why there is not exactly one good-quality face:
+// NoFace, SeveralFaces, TooDark or Blurry. Stores nothing.
+FaceCheck check = await _storageConnectorService.CheckFaceAsync(
+    regionCountryIsoCode: CountryIsoCode.DK,
+    fileNameWithExtension: new CloudFileName("faces/user123.jpg"),
+    cancellationToken);
+
 // READ - who does this look like? Stores nothing, and does not add the queried face.
 IReadOnlySet<string> matches = await _storageConnectorService.FindMatchingFacesAsync(
     faceCollectionName: "user-faces",
@@ -382,6 +389,7 @@ reference rather than an email address or a display name.
 | Operation | AWS | Azure | GCP |
 |---|:--:|:--:|:--:|
 | `CountFacesAsync` | ✅ | ✅ | — |
+| `CheckFaceAsync` | ✅ | ✅ (never `TooDark` or `Blurry`) | — |
 | `FindMatchingFacesAsync` | ✅ | — | — |
 | `RegisterFaceAsync` | ✅ | ✅ | — |
 | `DeleteRegisteredFacesAsync` | ✅ | ✅ | — |

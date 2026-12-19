@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Amazon.Rekognition.Model;
 using EarthCountriesInfo;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -155,6 +156,34 @@ public class FaceRecognitionTests
 		Assert.Equal(
 			registerParameters.Count(p => p.ParameterType == typeof(CountryIsoCode)),
 			deleteParameters.Count(p => p.ParameterType == typeof(CountryIsoCode)));
+	}
+
+	/// <summary>
+	/// The reason is shown to the person holding the camera, so it must name the thing they can fix.
+	/// </summary>
+	[Theory]
+	[InlineData(0, FaceProblem.NoFace)]
+	[InlineData(1, FaceProblem.None, 99f, 80f, 99.9f)]
+	[InlineData(1, FaceProblem.None, 50f, 30f, 80f)] // exactly on every threshold
+	[InlineData(0, FaceProblem.TooDark, 99.12109f, 25.195312f, 99.99977f)] // a real rejected selfie
+	[InlineData(0, FaceProblem.Blurry, 49f, 80f, 99f)]
+	[InlineData(0, FaceProblem.TooDark, 10f, 10f, 99f)] // light first: it often fixes the blur too
+	[InlineData(0, FaceProblem.NoFace, 99f, 10f, 79f)] // probably not a face, so not a dark one
+	[InlineData(2, FaceProblem.SeveralFaces, 99f, 80f, 99f, 99f, 80f, 99f)]
+	[InlineData(0, FaceProblem.SeveralFaces, 99f, 10f, 99f, 99f, 10f, 99f)]
+	[InlineData(1, FaceProblem.None, 99f, 80f, 99f, 99f, 10f, 99f)] // an unusable face beside a good one
+	public void FaceQuality_SaysWhatIsWrong(int expectedCount, FaceProblem expectedProblem, params float[] sharpnessBrightnessConfidence)
+	{
+		var faces = sharpnessBrightnessConfidence.Chunk(3).Select(f => new FaceDetail
+		{
+			Quality = new ImageQuality { Sharpness = f[0], Brightness = f[1] },
+			Confidence = f[2]
+		});
+
+		var check = new FaceQualitySettings().Check(faces);
+
+		Assert.Equal(expectedCount, check.FaceCount);
+		Assert.Equal(expectedProblem, check.Problem);
 	}
 
 	/// <summary>

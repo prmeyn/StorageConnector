@@ -128,6 +128,13 @@ namespace StorageConnector
 			CancellationToken cancellationToken = default)
 			=> ActiveFaceProvider.CountFacesAsync(regionCountryIsoCode, fileNameWithExtension, cancellationToken);
 
+		/// <inheritdoc cref="IFaceRecognitionProvider.CheckFaceAsync"/>
+		public Task<FaceCheck> CheckFaceAsync(
+			CountryIsoCode regionCountryIsoCode,
+			CloudFileName fileNameWithExtension,
+			CancellationToken cancellationToken = default)
+			=> ActiveFaceProvider.CheckFaceAsync(regionCountryIsoCode, fileNameWithExtension, cancellationToken);
+
 		public Task<IReadOnlySet<string>> FindMatchingFacesAsync(
 			string faceCollectionName,
 			CountryIsoCode regionCountryIsoCode,

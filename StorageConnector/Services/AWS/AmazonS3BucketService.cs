@@ -122,14 +122,20 @@ namespace StorageConnector.Services.AWS
 			CountryIsoCode regionCountryIsoCode,
 			CloudFileName fileNameWithExtension,
 			CancellationToken cancellationToken = default)
+			=> (await CheckFaceAsync(regionCountryIsoCode, fileNameWithExtension, cancellationToken).ConfigureAwait(false)).FaceCount;
+
+		public async Task<FaceCheck> CheckFaceAsync(
+			CountryIsoCode regionCountryIsoCode,
+			CloudFileName fileNameWithExtension,
+			CancellationToken cancellationToken = default)
 		{
 			var (_, clients) = SelectBucketForFaces(regionCountryIsoCode);
 			var imageBytes = await DownloadImageBytes(regionCountryIsoCode, fileNameWithExtension, cancellationToken).ConfigureAwait(false);
 
-			return await CountFacesInBytes(imageBytes, clients, fileNameWithExtension, cancellationToken).ConfigureAwait(false);
+			return await CheckFaceInBytes(imageBytes, clients, fileNameWithExtension, cancellationToken).ConfigureAwait(false);
 		}
 
-		private async Task<int> CountFacesInBytes(
+		private async Task<FaceCheck> CheckFaceInBytes(
 			byte[] imageBytes,
 			AwsClients clients,
 			CloudFileName fileNameWithExtension,
@@ -144,17 +150,9 @@ namespace StorageConnector.Services.AWS
 				},
 				cancellationToken).ConfigureAwait(false);
 
-			var quality = _amazonS3BucketsInitializer.FaceQuality;
+			var faceCheck = _amazonS3BucketsInitializer.FaceQuality.Check(detectFacesResponse.FaceDetails);
 
-			// Counted as int, not byte: Rekognition can return more than 255 faces and the previous
-			// unchecked cast silently wrapped -- 300 faces reported as 44 (finding M5).
-			var highQualityFaces = detectFacesResponse.FaceDetails
-				.Where(face => face.Quality.Sharpness >= quality.MinSharpness
-					&& face.Quality.Brightness >= quality.MinBrightness
-					&& face.Confidence >= quality.MinConfidence)
-				.ToList();
-
-			if (highQualityFaces.Count != 1)
+			if (faceCheck.Problem != FaceProblem.None)
 			{
 				foreach (var face in detectFacesResponse.FaceDetails)
 				{
@@ -164,7 +162,7 @@ namespace StorageConnector.Services.AWS
 				}
 			}
 
-			return highQualityFaces.Count;
+			return faceCheck;
 		}
 
 		public async Task<IReadOnlySet<string>> FindMatchingFacesAsync(
@@ -226,11 +224,11 @@ namespace StorageConnector.Services.AWS
 
 			// Registering an image with no single clear face would store a template that can never be
 			// matched back, so refuse rather than silently persist biometric data of no use.
-			var faceCount = await CountFacesInBytes(imageBytes, clients, fileNameWithExtension, cancellationToken).ConfigureAwait(false);
-			if (faceCount != 1)
+			var faceCheck = await CheckFaceInBytes(imageBytes, clients, fileNameWithExtension, cancellationToken).ConfigureAwait(false);
+			if (faceCheck.Problem != FaceProblem.None)
 			{
 				throw new InvalidOperationException(
-					$"Expected exactly one good-quality face in '{fileNameWithExtension}' to register, but found {faceCount}.");
+					$"Expected exactly one good-quality face in '{fileNameWithExtension}' to register, but found {faceCheck.FaceCount} ({faceCheck.Problem}).");
 			}
 
 			await EnsureCollectionExists(faceCollectionName, clients.AmazonRekognitionClient, cancellationToken).ConfigureAwait(false);

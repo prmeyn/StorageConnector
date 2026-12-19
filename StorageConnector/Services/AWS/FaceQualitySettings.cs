@@ -1,3 +1,6 @@
+using Amazon.Rekognition.Model;
+using StorageConnector.Common.DTOs;
+
 namespace StorageConnector.Services.AWS
 {
 	/// <summary>
@@ -21,5 +24,37 @@ namespace StorageConnector.Services.AWS
 		/// matches, which for an identity check means matching the wrong person.
 		/// </summary>
 		public float MatchThreshold { get; init; } = 98.0f;
+
+		/// <summary>
+		/// Applies the thresholds to what Rekognition detected.
+		/// </summary>
+		internal FaceCheck Check(IEnumerable<FaceDetail> detectedFaces)
+		{
+			var faces = detectedFaces.Where(face => face.Confidence >= MinConfidence).ToList();
+
+			// Counted as int, not byte: Rekognition can return more than 255 faces and the previous
+			// unchecked cast silently wrapped -- 300 faces reported as 44 (finding M5).
+			var highQualityFaceCount = faces.Count(face => IsSharp(face) && IsBright(face));
+
+			return new FaceCheck
+			{
+				FaceCount = highQualityFaceCount,
+				Problem = highQualityFaceCount switch
+				{
+					1 => FaceProblem.None,
+					> 1 => FaceProblem.SeveralFaces,
+					_ => faces switch
+					{
+						[] => FaceProblem.NoFace,
+						[var face] => IsBright(face) ? FaceProblem.Blurry : FaceProblem.TooDark,
+						_ => FaceProblem.SeveralFaces
+					}
+				}
+			};
+		}
+
+		private bool IsSharp(FaceDetail face) => face.Quality.Sharpness >= MinSharpness;
+
+		private bool IsBright(FaceDetail face) => face.Quality.Brightness >= MinBrightness;
 	}
 }
